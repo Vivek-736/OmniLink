@@ -1,0 +1,14 @@
+{
+    "name": "omnilink-mcp",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "zod": "^4.6.7",
+        "omnilink-core": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.11"
+    }
+}
