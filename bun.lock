@@ -1,0 +1,16 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "omnilink-workspace"
+    },
+    "packages/cli": {
+      "name": "omnilink",
+      "version": "0.0.0"
+    }
+  },
+  "packages": {
+    "omnilink": ["omnilink@workspace:packages/cli"]
+  }
+}
