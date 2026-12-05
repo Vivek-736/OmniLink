@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="bg-grad" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3730A3" />
+      <stop offset="48%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#9333EA" />
+    </linearGradient>
+    <linearGradient id="mark-grad" x1="30" y1="30" x2="98" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E9D5FF" />
+    </linearGradient>
+    <linearGradient id="accent-grad" x1="40" y1="88" x2="88" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A5B4FC" />
+      <stop offset="100%" stop-color="#F5D0FE" />
+    </linearGradient>
+  </defs>
+
+  <!-- App Icon Base -->
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg-grad)" />
+  <rect x="9" y="9" width="110" height="110" rx="27" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" />
+
+  <!-- Minimalist Interlocking Link Mark (45-degree symmetric capsules) -->
+  <g transform="rotate(-45 64 64)">
+    <!-- Left / Upper Link -->
+    <path
+      d="M 54 48 H 38 C 29.163 48 22 55.163 22 64 C 22 72.837 29.163 80 38 80 H 54"
+      stroke="url(#mark-grad)"
+      stroke-width="9"
+      stroke-linecap="round"
+    />
+    <!-- Right / Lower Link -->
+    <path
+      d="M 74 48 H 90 C 98.837 48 106 55.163 106 64 C 106 72.837 98.837 80 90 80 H 74"
+      stroke="url(#mark-grad)"
+      stroke-width="9"
+      stroke-linecap="round"
+    />
+    <!-- Center Bridge -->
+    <line
+      x1="46"
+      y1="64"
+      x2="82"
+      y2="64"
+      stroke="url(#accent-grad)"
+      stroke-width="9"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>
