@@ -9,7 +9,8 @@
       "name": "omnilink",
       "version": "0.0.0",
       "dependencies": {
-        "commander": "^15.1.0"
+        "commander": "^15.1.0",
+        "omnilink-core": "workspace:*"
       },
       "devDependencies": {
         "@types/node": "^26.6.11"
