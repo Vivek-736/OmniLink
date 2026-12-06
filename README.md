@@ -365,6 +365,71 @@ omni-link/
 
 ---
 
+## ⚙️ Environment Variables Reference
+
+| Variable | Used By | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `TELEGRAM_BOT_TOKEN` | CLI, Local MCP | Yes (for CLI & Local MCP) | — | Bot token issued by Telegram BotFather; Remote MCP receives this per request via `/:botToken/mcp` |
+| `CLERK_PUBLISHABLE_KEY` | Remote MCP | Yes (for Remote MCP) | — | Clerk publishable key used to generate OAuth Protected Resource Metadata |
+| `CLERK_SECRET_KEY` | Remote MCP | Yes (for Remote MCP) | — | Clerk secret key used to verify incoming OAuth Bearer tokens |
+| `PORT` | Remote MCP | No | `3000` | HTTP port bound by the Hono server in `apps/remote-mcp` |
+
+---
+
+## ⚡ Surface Comparison
+
+| Feature | CLI (`packages/cli`) | Local MCP (`packages/local-mcp`) | Remote MCP (`apps/remote-mcp`) |
+| :--- | :--- | :--- | :--- |
+| **Run Script** | `bun run dev:cli` | `bun run dev:local-mcp` | `bun run dev:remote-mcp` |
+| **Transport** | Terminal `stdio` | MCP `StdioServerTransport` | MCP `WebStandardStreamableHTTPServerTransport` |
+| **Auth Model** | Local `.env` (`TELEGRAM_BOT_TOKEN`) | Local MCP env (`TELEGRAM_BOT_TOKEN`) | Clerk OAuth 2.0 + DCR (`Bearer` token) + URL `:botToken` |
+| **Core Dependency** | `omnilink-core` (`workspace:*`) | `omnilink-core` (`workspace:*`) | `omnilink-core` (`workspace:*`) |
+| **Best For** | Quick scripts & terminal automation | Local IDEs & desktop AI clients | Multi-tenant hosted agents & web MCP clients |
+
+---
+
+## 🛠️ Extending OmniLink
+
+Because every delivery surface imports directly from `omnilink-core`, adding a new capability follows a predictable four-step workflow:
+
+1. **Define Contracts** — Add Zod input, request, response, and output schemas in `packages/core/src/schemas.ts`.
+2. **Implement Operation** — Add the validated operation in `packages/core/src/operations.ts` and re-export it from `packages/core/src/index.ts`.
+3. **Expose via CLI** — Register a new `commander` subcommand in `packages/cli/src/index.ts`.
+4. **Expose via MCP** — Register the tool with `server.registerTool(...)` in both `packages/local-mcp/src/index.ts` and `apps/remote-mcp/src/index.ts` reusing the core Zod `.shape`.
+
+<details>
+<summary><strong>📦 Shared Core Output Contract (TelegramMessageOutput)</strong></summary>
+
+```json
+{
+  "ok": true,
+  "messageId": 7,
+  "chatId": "5907735177"
+}
+```
+
+- Validated at runtime by `telegramMessageOutputSchema` in `packages/core/src/schemas.ts`.
+- Returned directly to the CLI and exposed as `structuredContent` on both Local and Remote MCP servers.
+
+</details>
+
+---
+
+## 🗺️ Roadmap
+
+- [x] **Monorepo Foundation** — Bun workspaces (`apps/*`, `packages/*`) with strict TypeScript
+- [x] **Shared Core (`omnilink-core`)** — Zod validation contracts and `sendTelegramMessage`
+- [x] **CLI (`omnilink`)** — Commander-based terminal interface
+- [x] **Local MCP (`omnilink-mcp`)** — Stdio MCP server for local AI clients
+- [x] **Remote MCP (`omnilink-remote-mcp`)** — Hono Streamable HTTP server with Clerk OAuth & Dynamic Client Registration
+- [ ] **AI Agent Skills** — Reusable agent skill definitions powered by `omnilink-core`
+- [ ] **Multi-Channel Expansion** — Additional messaging and productivity integrations in `omnilink-core`
+
+> [!NOTE]
+> Contributions and new integrations are welcome — start in `packages/core` so every CLI and MCP surface stays in sync.
+
+---
+
 <div align="center">
 
 Engraved with passion by [Vivek](https://github.com/Vivek-736)
