@@ -16,7 +16,7 @@ Build once with a shared core and deploy everywhere — power your CLIs, local/r
   <img src="https://img.shields.io/badge/Telegram-Bot_API-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Bot API" />
 </p>
 
-[Progress Tracker](#-progress-tracker) • [Architecture](#-architecture) • [Tech Stack](#-tech-stack) • [What Has Been Built](#-what-has-been-built) • [CLI Usage](#-cli-usage) • [Project Structure](#-project-structure)
+[Progress Tracker](#-progress-tracker) • [Architecture](#-architecture) • [Tech Stack](#-tech-stack) • [What Has Been Built](#-what-has-been-built) • [CLI Usage](#-cli-usage) • [Local MCP Usage](#-local-mcp-server-usage) • [Project Structure](#-project-structure)
 
 </div>
 
@@ -31,7 +31,7 @@ Track the rollout of OmniLink's shared core and its multi-surface delivery targe
 | **Monorepo Workspace** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Bun workspaces (`packages/*`) & strict TypeScript config |
 | **Shared Core** | `omnilink-core` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Zod schemas, TypeScript types & `sendTelegramMessage` |
 | **CLI** | `omnilink` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Commander CLI with `telegram <chatId> <message>` |
-| **Local MCP Server** | `omnilink-mcp` | ![In Progress](https://img.shields.io/badge/Status-In_Progress-6366F1?style=flat-square) | Dependencies configured (`@modelcontextprotocol/sdk`, `zod`, `omnilink-core`) |
+| **Local MCP Server** | `omnilink-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Stdio MCP server (`omnilink-local`) exposing the `telegram` tool via `omnilink-core` |
 | **Remote MCP Server** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Hosted MCP transport powered by `omnilink-core` |
 | **AI Agent Skills** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Reusable agent skills backed by shared core operations |
 
@@ -45,13 +45,13 @@ OmniLink isolates all validation contracts and business logic inside `omnilink-c
 flowchart LR
     Core["omnilink-core<br/>(Zod Schemas + Operations)"]
     Core --> CLI["packages/cli (omnilink)<br/>Terminal CLI · Complete"]
-    Core --> LocalMCP["packages/local-mcp (omnilink-mcp)<br/>Local MCP Server · In Progress"]
+    Core --> LocalMCP["packages/local-mcp (omnilink-mcp)<br/>Local MCP Server · Complete"]
     Core -.-> RemoteMCP["Remote MCP Server<br/>Hosted Transport · Planned"]
     Core -.-> Skills["AI Agent Skills<br/>Agent Workflows · Planned"]
 
     style Core fill:#4F46E5,stroke:#312E81,color:#FFFFFF
     style CLI fill:#10B981,stroke:#047857,color:#FFFFFF
-    style LocalMCP fill:#6366F1,stroke:#4338CA,color:#FFFFFF
+    style LocalMCP fill:#10B981,stroke:#047857,color:#FFFFFF
     style RemoteMCP fill:#9333EA,stroke:#6B21A8,color:#FFFFFF,stroke-dasharray: 5 5
     style Skills fill:#9333EA,stroke:#6B21A8,color:#FFFFFF,stroke-dasharray: 5 5
 ```
@@ -91,7 +91,10 @@ flowchart LR
 - Reads `TELEGRAM_BOT_TOKEN` from the environment, validates `<chatId>` and `<message>`, executes `sendTelegramMessage`, and prints the delivery confirmation and message ID.
 
 ### 3. Local MCP Server (`packages/local-mcp`)
-- **`package.json`**: Initialized as `omnilink-mcp` with `@modelcontextprotocol/sdk`, `zod`, and `omnilink-core` (`workspace:*`), ready for exposing core operations as MCP tools.
+- **`src/index.ts`**: Implements the `omnilink-local` MCP server (`@modelcontextprotocol/sdk`) over `StdioServerTransport`.
+- Registers the `telegram` tool using `telegramMessageInputSchema.shape` directly from `omnilink-core` so input validation and tool schemas stay unified.
+- Reads `TELEGRAM_BOT_TOKEN` via `getTelegramBotToken()`, delegates execution to `sendTelegramMessage`, and returns both human-readable `content` and typed `structuredContent`.
+- **`package.json`**: Configured as `omnilink-mcp` with `@modelcontextprotocol/sdk`, `zod`, and `omnilink-core` (`workspace:*`).
 
 ---
 
@@ -170,12 +173,82 @@ sequenceDiagram
 
 ---
 
+## 🔌 Local MCP Server Usage
+
+Start the local MCP server directly over stdio from the repository root:
+
+```bash
+bun run dev:local-mcp
+```
+
+### MCP Client Configuration
+
+Add `omnilink-local` to any stdio-compatible MCP client (such as Claude Desktop, Cursor, or Antigravity):
+
+```json
+{
+  "mcpServers": {
+    "omnilink-local": {
+      "command": "bun",
+      "args": ["run", "dev:local-mcp"],
+      "cwd": "/path/to/omni-link",
+      "env": {
+        "TELEGRAM_BOT_TOKEN": "your_telegram_bot_token_here"
+      }
+    }
+  }
+}
+```
+
+### Available Tool: `telegram`
+
+- **Description**: Send a Telegram message.
+- **Input Schema** (from `telegramMessageInputSchema.shape`):
+  - `chatId` (`string`, required) — Target Telegram chat ID
+  - `message` (`string`, required) — Message text to send
+- **Output**:
+  - `content`: `Sent Telegram message <messageId> to chat <chatId>`
+  - `structuredContent`: `{ ok: true, messageId: number, chatId: string }`
+
+### 🔍 How Local MCP Works Under the Hood
+
+```mermaid
+sequenceDiagram
+    actor Client as MCP Client (IDE / Agent)
+    participant Bun as Bun Workspace (dev:local-mcp)
+    participant MCP as packages/local-mcp (McpServer)
+    participant Core as packages/core (omnilink-core)
+    participant TG as Telegram Bot API
+
+    Client->>Bun: Spawns bun run dev:local-mcp
+    Bun->>MCP: Runs packages/local-mcp/src/index.ts
+    MCP->>Client: Connects StdioServerTransport (JSON-RPC 2.0)
+    Client->>MCP: initialize + tools/list
+    MCP-->>Client: Exposes telegram tool (telegramMessageInputSchema.shape)
+    Client->>MCP: tools/call telegram { chatId, message }
+    MCP->>MCP: getTelegramBotToken() checks TELEGRAM_BOT_TOKEN
+    MCP->>Core: sendTelegramMessage({ ...input, botToken })
+    Core->>Core: Validates payload with Zod schemas
+    Core->>TG: POST /bot<token>/sendMessage
+    TG-->>Core: JSON response { ok, result: { message_id } }
+    Core-->>MCP: Returns { ok: true, chatId, messageId }
+    MCP-->>Client: Returns text content + structuredContent
+```
+
+1. **Stdio Transport Startup**: `bun run dev:local-mcp` executes `packages/local-mcp/src/index.ts`, which creates an `McpServer` (`omnilink-local`) and connects it to `StdioServerTransport` for JSON-RPC 2.0 communication over `stdin` and `stdout`.
+2. **Schema-Driven Tool Registration**: The `telegram` tool reuses `telegramMessageInputSchema.shape` from `omnilink-core`, guaranteeing the MCP tool contract matches the CLI and core validation without duplication.
+3. **Token Guard**: When `tools/call` invokes `telegram`, `getTelegramBotToken()` verifies `TELEGRAM_BOT_TOKEN` is set in the MCP process environment and throws a clear configuration error if missing.
+4. **Shared Core Execution**: The handler calls `sendTelegramMessage({ ...input, botToken })` from `omnilink-core`, which validates the request, posts to the Telegram Bot API, and validates the response.
+5. **Dual Output Format**: The server returns both a human-readable `content` text block for LLM context and a typed `structuredContent` object for structured tool consumers.
+
+---
+
 ## 📁 Project Structure
 
 ```text
 omni-link/
 ├── logo.svg                  # OmniLink brand mark (indigo-to-purple gradient)
-├── package.json              # Bun workspace root & scripts (dev:cli)
+├── package.json              # Bun workspace root & scripts (dev:cli, dev:local-mcp)
 ├── tsconfig.json             # Strict ES2022 / Bundler TypeScript config
 ├── README.md
 └── packages/
@@ -189,8 +262,10 @@ omni-link/
     │   ├── package.json
     │   └── src/
     │       └── index.ts
-    └── local-mcp/            # omnilink-mcp: Local MCP server package
-        └── package.json
+    └── local-mcp/            # omnilink-mcp: Local stdio MCP server
+        ├── package.json
+        └── src/
+            └── index.ts
 ```
 
 ---
@@ -200,7 +275,10 @@ omni-link/
 Engraved with passion by [Vivek](https://github.com/Vivek-736)
 
 <a href="https://github.com/Vivek-736">
-  <img src="https://img.shields.io/badge/GitHub-Vivek--736-181717?style=for-the-badge&logo=github&logoColor=white" alt="Vivek on GitHub" />
+  <img 
+    src="https://img.shields.io/badge/GitHub-Vivek--736-181717?style=for-the-badge&logo=github&logoColor=white" 
+    alt="Vivek on GitHub" 
+  />
 </a>
 
 </div>
