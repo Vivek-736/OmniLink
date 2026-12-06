@@ -8,6 +8,7 @@
 Build once with a shared core and deploy everywhere — power your CLIs, local/remote MCP servers, and AI agent skills from a single source of truth.
 
 <p>
+  <img src="https://img.shields.io/badge/Clerk-OAuth_%26_DCR-6C47FF?style=for-the-badge&logo=clerk&logoColor=white" alt="Clerk OAuth & DCR" />
   <img src="https://img.shields.io/badge/Bun-Workspaces-000000?style=for-the-badge&logo=bun&logoColor=white" alt="Bun Workspaces" />
   <img src="https://img.shields.io/badge/TypeScript-Strict_ES2022-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Zod-v4-3E67B1?style=for-the-badge&logo=zod&logoColor=white" alt="Zod" />
@@ -33,7 +34,7 @@ Track the rollout of OmniLink's shared core and its multi-surface delivery targe
 | **Shared Core** | `omnilink-core` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Zod schemas, TypeScript types & `sendTelegramMessage` |
 | **CLI** | `omnilink` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Commander CLI with `telegram <chatId> <message>` |
 | **Local MCP Server** | `omnilink-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Stdio MCP server (`omnilink-local`) exposing the `telegram` tool via `omnilink-core` |
-| **Remote MCP Server** | `omnilink-remote-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Hono + Streamable HTTP MCP server (`omnilink-remote`) exposing the `telegram` tool |
+| **Remote MCP Server** | `omnilink-remote-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Hono + Streamable HTTP MCP server (`omnilink-remote`) protected by Clerk OAuth & DCR |
 | **AI Agent Skills** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Reusable agent skills backed by shared core operations |
 
 ---
@@ -72,6 +73,7 @@ flowchart LR
 | **CLI Framework** | Commander.js | `^15.1.0` | Command parsing, arguments, and help output |
 | **MCP SDK** | `@modelcontextprotocol/sdk` | `^1.32.2` | Model Context Protocol server primitives (Stdio & Streamable HTTP) |
 | **HTTP Framework** | [Hono](https://hono.dev/) | `^4.13.23` | Lightweight Web Standard HTTP router for `apps/remote-mcp` |
+| **Authentication & OAuth** | [Clerk](https://clerk.com/) | `@clerk/backend` (`^3.36.2`), `@clerk/mcp-tools` (`^1.0.0`) | OAuth 2.0 token verification, Protected Resource Metadata, and Dynamic Client Registration (DCR) |
 | **Integrations** | Telegram Bot API | Native `fetch` (`sendMessage`) | Outbound messaging via HTTP `POST` |
 
 ---
@@ -99,10 +101,13 @@ flowchart LR
 - **`package.json`**: Configured as `omnilink-mcp` with `@modelcontextprotocol/sdk`, `zod`, and `omnilink-core` (`workspace:*`).
 
 ### 4. Remote MCP Server (`apps/remote-mcp`)
-- **`src/index.ts`**: Implements the `omnilink-remote` MCP server using `Hono` and `WebStandardStreamableHTTPServerTransport` from `@modelcontextprotocol/sdk`.
-- Exposes a stateless HTTP endpoint at `POST /:botToken/mcp` (default port `3000`, configurable via `PORT`) with JSON responses enabled (`enableJsonResponse: true`).
-- Creates a per-request `McpServer` bound to the `:botToken` path parameter, registers the `telegram` tool with `telegramMessageInputSchema.shape` from `omnilink-core`, handles the MCP request, and closes the server cleanly after the response.
-- **`package.json`**: Configured as `omnilink-remote-mcp` with `@modelcontextprotocol/sdk`, `hono`, and `omnilink-core` (`workspace:*`).
+- **`src/index.ts`**: Implements the `omnilink-remote` MCP server using `Hono`, `WebStandardStreamableHTTPServerTransport` (`@modelcontextprotocol/sdk`), `@clerk/backend`, and `@clerk/mcp-tools/server`.
+- **OAuth & Dynamic Client Registration (DCR)**:
+  - Serves RFC 9728 OAuth Protected Resource Metadata at `GET /.well-known/oauth-protected-resource/:botToken/mcp` using `generateProtectedResourceMetadata` so MCP clients can discover Clerk's authorization server and register dynamically.
+  - Enforces Bearer OAuth tokens on `POST /:botToken/mcp` via `clerkClient.authenticateRequest(c.req.raw, { acceptsToken: "oauth_token" })`, returning `401 Unauthorized` with a `WWW-Authenticate: Bearer resource_metadata="..."` challenge when unauthenticated.
+- **Stateless MCP Execution**: Creates a per-request `McpServer` bound to the `:botToken` path parameter, registers the `telegram` tool with `telegramMessageInputSchema.shape` from `omnilink-core`, handles the request with `enableJsonResponse: true`, and closes the server in a `finally` block.
+- **Reverse-Proxy Support**: Rewrites request `protocol` and `host` from `x-forwarded-proto` and `x-forwarded-host` headers so metadata URLs resolve accurately behind tunnels or proxies.
+- **`package.json`**: Configured as `omnilink-remote-mcp` with `@clerk/backend`, `@clerk/mcp-tools`, `@modelcontextprotocol/sdk`, `hono`, and `omnilink-core` (`workspace:*`).
 
 ---
 
@@ -117,7 +122,12 @@ flowchart LR
 2. **Configure environment variables** in `.env` at the project root:
 
    ```env
+   # Required for CLI & Local MCP
    TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
+
+   # Required for Remote MCP (Clerk OAuth)
+   CLERK_PUBLISHABLE_KEY=pk_test_...
+   CLERK_SECRET_KEY=sk_test_...
    ```
 
 > [!IMPORTANT]
@@ -261,15 +271,14 @@ bun run dev:remote-mcp
 
 By default, the server listens on port `3000` (override with `PORT=<port>`).
 
-### Endpoint
+### Endpoints
 
-```text
-POST http://localhost:3000/<TELEGRAM_BOT_TOKEN>/mcp
-```
+- **Protected Resource Metadata**: `GET http://localhost:3000/.well-known/oauth-protected-resource/<TELEGRAM_BOT_TOKEN>/mcp`
+- **MCP Transport (OAuth Protected)**: `POST http://localhost:3000/<TELEGRAM_BOT_TOKEN>/mcp`
 
 ### Remote MCP Client Configuration
 
-Point any Streamable HTTP-compatible MCP client to the server URL with your Telegram bot token in the path:
+Point any Streamable HTTP-compatible MCP client with OAuth + Dynamic Client Registration support to the server URL with your Telegram bot token in the path:
 
 ```json
 {
@@ -281,18 +290,29 @@ Point any Streamable HTTP-compatible MCP client to the server URL with your Tele
 }
 ```
 
+When the client connects without a token, the server responds with `401 Unauthorized` and a `WWW-Authenticate` header pointing to `/.well-known/oauth-protected-resource/<botToken>/mcp`, allowing the client to discover Clerk and complete OAuth + Dynamic Client Registration automatically.
+
 ### 🔍 How Remote MCP Works Under the Hood
 
 ```mermaid
 sequenceDiagram
     actor Client as Remote MCP Client
     participant Hono as Hono HTTP Server (apps/remote-mcp)
+    participant Clerk as Clerk OAuth (DCR + Auth)
     participant Transport as WebStandardStreamableHTTPServerTransport
     participant MCP as McpServer (omnilink-remote)
     participant Core as packages/core (omnilink-core)
     participant TG as Telegram Bot API
 
-    Client->>Hono: POST /:botToken/mcp (JSON-RPC 2.0)
+    Client->>Hono: POST /:botToken/mcp (no Bearer token)
+    Hono-->>Client: 401 + WWW-Authenticate (resource_metadata URL)
+    Client->>Hono: GET /.well-known/oauth-protected-resource/:botToken/mcp
+    Hono-->>Client: Clerk Protected Resource Metadata (generateProtectedResourceMetadata)
+    Client->>Clerk: Dynamic Client Registration + OAuth Authorization Flow
+    Clerk-->>Client: OAuth Access Token (Bearer)
+    Client->>Hono: POST /:botToken/mcp (Authorization: Bearer <oauth_token>)
+    Hono->>Clerk: clerkClient.authenticateRequest(..., { acceptsToken: "oauth_token" })
+    Clerk-->>Hono: Authenticated requestState
     Hono->>MCP: createServer(botToken) registers telegram tool
     Hono->>Transport: Stateless transport (enableJsonResponse: true)
     MCP->>Transport: server.connect(transport)
@@ -305,10 +325,10 @@ sequenceDiagram
     Hono->>MCP: finally { await server.close() }
 ```
 
-1. **HTTP Server Startup**: `bun run dev:remote-mcp` runs `apps/remote-mcp/src/index.ts`, exporting Bun's `{ port, fetch: app.fetch }` backed by `Hono` on `process.env.PORT ?? 3000`.
-2. **Route & Token Extraction**: `app.post("/:botToken/mcp", ...)` extracts `botToken` from the URL path parameter, enabling stateless, multi-tenant requests without server-side token storage. Unmatched routes return `404` `{ error: "Not found" }`.
-3. **Per-Request Server & Transport**: `createServer(botToken)` instantiates a fresh `McpServer` (`omnilink-remote`) with the `telegram` tool bound to `telegramMessageInputSchema.shape`, paired with `WebStandardStreamableHTTPServerTransport` (`sessionIdGenerator: undefined`, `enableJsonResponse: true`).
-4. **Shared Core Execution**: `transport.handleRequest(c.req.raw)` dispatches the MCP call to `sendTelegramMessage({ ...input, botToken })` in `omnilink-core`, returning both `content` and `structuredContent`.
+1. **HTTP Server & Proxy Header Normalization**: `bun run dev:remote-mcp` runs `apps/remote-mcp/src/index.ts` on `process.env.PORT ?? 3000`. The `fetch` wrapper normalizes `x-forwarded-proto` and `x-forwarded-host` so OAuth metadata URLs work seamlessly behind reverse proxies and tunnels.
+2. **OAuth Discovery & Dynamic Client Registration**: Unauthenticated requests to `POST /:botToken/mcp` receive `401 Unauthorized` with `WWW-Authenticate: Bearer resource_metadata="..."`. Clients fetch `GET /.well-known/oauth-protected-resource/:botToken/mcp` (powered by `generateProtectedResourceMetadata` from `@clerk/mcp-tools/server`) to discover Clerk and perform Dynamic Client Registration.
+3. **Bearer OAuth Verification**: Authenticated requests are verified via `clerkClient.authenticateRequest(c.req.raw, { acceptsToken: "oauth_token" })` from `@clerk/backend`.
+4. **Per-Request Server & Core Execution**: `createServer(botToken)` instantiates a fresh `McpServer` (`omnilink-remote`) with `telegramMessageInputSchema.shape`, connects `WebStandardStreamableHTTPServerTransport` (`sessionIdGenerator: undefined`, `enableJsonResponse: true`), and delegates `telegram` calls to `sendTelegramMessage({ ...input, botToken })` in `omnilink-core`.
 5. **Stateless Cleanup**: A `finally` block runs `await server.close()` after every request so no per-request server state leaks across calls.
 
 ---
