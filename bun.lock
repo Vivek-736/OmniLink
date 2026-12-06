@@ -5,6 +5,18 @@
     "": {
       "name": "omnilink-workspace"
     },
+    "apps/remote-mcp": {
+      "name": "omnilink-remote-mcp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "hono": "^4.13.23",
+        "omnilink-core": "workspace:*"
+      },
+      "devDependencies": {
+        "@types/node": "^26.6.11"
+      }
+    },
     "packages/cli": {
       "name": "omnilink",
       "version": "0.0.0",
@@ -166,6 +178,8 @@
     "omnilink-core": ["omnilink-core@workspace:packages/core"],
 
     "omnilink-mcp": ["omnilink-mcp@workspace:packages/local-mcp"],
+
+    "omnilink-remote-mcp": ["omnilink-remote-mcp@workspace:apps/remote-mcp"],
 
     "on-finished": ["on-finished@2.4.2", "", { "dependencies": { "ee-first": "1.1.1" } }, "sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ=="],
 

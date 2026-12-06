@@ -13,10 +13,11 @@ Build once with a shared core and deploy everywhere — power your CLIs, local/r
   <img src="https://img.shields.io/badge/Zod-v4-3E67B1?style=for-the-badge&logo=zod&logoColor=white" alt="Zod" />
   <img src="https://img.shields.io/badge/Commander.js-v15-4F46E5?style=for-the-badge&logo=gnubash&logoColor=white" alt="Commander.js" />
   <img src="https://img.shields.io/badge/MCP_SDK-v1.32-9333EA?style=for-the-badge&logo=anthropic&logoColor=white" alt="MCP SDK" />
+  <img src="https://img.shields.io/badge/Hono-v4-E36002?style=for-the-badge&logo=hono&logoColor=white" alt="Hono" />
   <img src="https://img.shields.io/badge/Telegram-Bot_API-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Bot API" />
 </p>
 
-[Progress Tracker](#-progress-tracker) • [Architecture](#-architecture) • [Tech Stack](#-tech-stack) • [What Has Been Built](#-what-has-been-built) • [CLI Usage](#-cli-usage) • [Local MCP Usage](#-local-mcp-server-usage) • [Project Structure](#-project-structure)
+[Progress Tracker](#-progress-tracker) • [Architecture](#-architecture) • [Tech Stack](#-tech-stack) • [What Has Been Built](#-what-has-been-built) • [CLI Usage](#-cli-usage) • [Local MCP Usage](#-local-mcp-server-usage) • [Remote MCP Usage](#-remote-mcp-server-usage) • [Project Structure](#-project-structure)
 
 </div>
 
@@ -28,11 +29,11 @@ Track the rollout of OmniLink's shared core and its multi-surface delivery targe
 
 | Surface / Milestone | Package | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| **Monorepo Workspace** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Bun workspaces (`packages/*`) & strict TypeScript config |
+| **Monorepo Workspace** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Bun workspaces (`apps/*`, `packages/*`) & strict TypeScript config |
 | **Shared Core** | `omnilink-core` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Zod schemas, TypeScript types & `sendTelegramMessage` |
 | **CLI** | `omnilink` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Commander CLI with `telegram <chatId> <message>` |
 | **Local MCP Server** | `omnilink-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Stdio MCP server (`omnilink-local`) exposing the `telegram` tool via `omnilink-core` |
-| **Remote MCP Server** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Hosted MCP transport powered by `omnilink-core` |
+| **Remote MCP Server** | `omnilink-remote-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Hono + Streamable HTTP MCP server (`omnilink-remote`) exposing the `telegram` tool |
 | **AI Agent Skills** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Reusable agent skills backed by shared core operations |
 
 ---
@@ -46,13 +47,13 @@ flowchart LR
     Core["omnilink-core<br/>(Zod Schemas + Operations)"]
     Core --> CLI["packages/cli (omnilink)<br/>Terminal CLI · Complete"]
     Core --> LocalMCP["packages/local-mcp (omnilink-mcp)<br/>Local MCP Server · Complete"]
-    Core -.-> RemoteMCP["Remote MCP Server<br/>Hosted Transport · Planned"]
+    Core --> RemoteMCP["apps/remote-mcp (omnilink-remote-mcp)<br/>Remote MCP Server · Complete"]
     Core -.-> Skills["AI Agent Skills<br/>Agent Workflows · Planned"]
 
     style Core fill:#4F46E5,stroke:#312E81,color:#FFFFFF
     style CLI fill:#10B981,stroke:#047857,color:#FFFFFF
     style LocalMCP fill:#10B981,stroke:#047857,color:#FFFFFF
-    style RemoteMCP fill:#9333EA,stroke:#6B21A8,color:#FFFFFF,stroke-dasharray: 5 5
+    style RemoteMCP fill:#10B981,stroke:#047857,color:#FFFFFF
     style Skills fill:#9333EA,stroke:#6B21A8,color:#FFFFFF,stroke-dasharray: 5 5
 ```
 
@@ -65,11 +66,12 @@ flowchart LR
 
 | Layer | Technology | Version / Config | Role |
 | :--- | :--- | :--- | :--- |
-| **Runtime & Package Manager** | [Bun](https://bun.sh/) | Workspaces (`packages/*`) | Fast TypeScript execution, `.env` loading, and workspace linking |
+| **Runtime & Package Manager** | [Bun](https://bun.sh/) | Workspaces (`apps/*`, `packages/*`) | Fast TypeScript execution, `.env` loading, and workspace linking |
 | **Language** | TypeScript | `ES2022`, `ESNext`, `Bundler`, `strict: true` | End-to-end static type safety |
 | **Validation & Contracts** | Zod | `^4.4.3` (`core`), `^4.6.7` (`local-mcp`) | Runtime input, request, and response validation |
 | **CLI Framework** | Commander.js | `^15.1.0` | Command parsing, arguments, and help output |
-| **MCP SDK** | `@modelcontextprotocol/sdk` | `^1.32.2` | Model Context Protocol server primitives |
+| **MCP SDK** | `@modelcontextprotocol/sdk` | `^1.32.2` | Model Context Protocol server primitives (Stdio & Streamable HTTP) |
+| **HTTP Framework** | [Hono](https://hono.dev/) | `^4.13.23` | Lightweight Web Standard HTTP router for `apps/remote-mcp` |
 | **Integrations** | Telegram Bot API | Native `fetch` (`sendMessage`) | Outbound messaging via HTTP `POST` |
 
 ---
@@ -95,6 +97,12 @@ flowchart LR
 - Registers the `telegram` tool using `telegramMessageInputSchema.shape` directly from `omnilink-core` so input validation and tool schemas stay unified.
 - Reads `TELEGRAM_BOT_TOKEN` via `getTelegramBotToken()`, delegates execution to `sendTelegramMessage`, and returns both human-readable `content` and typed `structuredContent`.
 - **`package.json`**: Configured as `omnilink-mcp` with `@modelcontextprotocol/sdk`, `zod`, and `omnilink-core` (`workspace:*`).
+
+### 4. Remote MCP Server (`apps/remote-mcp`)
+- **`src/index.ts`**: Implements the `omnilink-remote` MCP server using `Hono` and `WebStandardStreamableHTTPServerTransport` from `@modelcontextprotocol/sdk`.
+- Exposes a stateless HTTP endpoint at `POST /:botToken/mcp` (default port `3000`, configurable via `PORT`) with JSON responses enabled (`enableJsonResponse: true`).
+- Creates a per-request `McpServer` bound to the `:botToken` path parameter, registers the `telegram` tool with `telegramMessageInputSchema.shape` from `omnilink-core`, handles the MCP request, and closes the server cleanly after the response.
+- **`package.json`**: Configured as `omnilink-remote-mcp` with `@modelcontextprotocol/sdk`, `hono`, and `omnilink-core` (`workspace:*`).
 
 ---
 
@@ -243,14 +251,81 @@ sequenceDiagram
 
 ---
 
+## 🌐 Remote MCP Server Usage
+
+Start the remote Streamable HTTP MCP server from the repository root:
+
+```bash
+bun run dev:remote-mcp
+```
+
+By default, the server listens on port `3000` (override with `PORT=<port>`).
+
+### Endpoint
+
+```text
+POST http://localhost:3000/<TELEGRAM_BOT_TOKEN>/mcp
+```
+
+### Remote MCP Client Configuration
+
+Point any Streamable HTTP-compatible MCP client to the server URL with your Telegram bot token in the path:
+
+```json
+{
+  "mcpServers": {
+    "omnilink-remote": {
+      "url": "http://localhost:3000/<your_telegram_bot_token>/mcp"
+    }
+  }
+}
+```
+
+### 🔍 How Remote MCP Works Under the Hood
+
+```mermaid
+sequenceDiagram
+    actor Client as Remote MCP Client
+    participant Hono as Hono HTTP Server (apps/remote-mcp)
+    participant Transport as WebStandardStreamableHTTPServerTransport
+    participant MCP as McpServer (omnilink-remote)
+    participant Core as packages/core (omnilink-core)
+    participant TG as Telegram Bot API
+
+    Client->>Hono: POST /:botToken/mcp (JSON-RPC 2.0)
+    Hono->>MCP: createServer(botToken) registers telegram tool
+    Hono->>Transport: Stateless transport (enableJsonResponse: true)
+    MCP->>Transport: server.connect(transport)
+    Transport->>Core: sendTelegramMessage({ ...input, botToken })
+    Core->>Core: Validates payload with Zod schemas
+    Core->>TG: POST /bot<token>/sendMessage
+    TG-->>Core: JSON response { ok, result: { message_id } }
+    Core-->>Transport: Returns { ok: true, chatId, messageId }
+    Transport-->>Client: HTTP JSON-RPC response (content + structuredContent)
+    Hono->>MCP: finally { await server.close() }
+```
+
+1. **HTTP Server Startup**: `bun run dev:remote-mcp` runs `apps/remote-mcp/src/index.ts`, exporting Bun's `{ port, fetch: app.fetch }` backed by `Hono` on `process.env.PORT ?? 3000`.
+2. **Route & Token Extraction**: `app.post("/:botToken/mcp", ...)` extracts `botToken` from the URL path parameter, enabling stateless, multi-tenant requests without server-side token storage. Unmatched routes return `404` `{ error: "Not found" }`.
+3. **Per-Request Server & Transport**: `createServer(botToken)` instantiates a fresh `McpServer` (`omnilink-remote`) with the `telegram` tool bound to `telegramMessageInputSchema.shape`, paired with `WebStandardStreamableHTTPServerTransport` (`sessionIdGenerator: undefined`, `enableJsonResponse: true`).
+4. **Shared Core Execution**: `transport.handleRequest(c.req.raw)` dispatches the MCP call to `sendTelegramMessage({ ...input, botToken })` in `omnilink-core`, returning both `content` and `structuredContent`.
+5. **Stateless Cleanup**: A `finally` block runs `await server.close()` after every request so no per-request server state leaks across calls.
+
+---
+
 ## 📁 Project Structure
 
 ```text
 omni-link/
 ├── logo.svg                  # OmniLink brand mark (indigo-to-purple gradient)
-├── package.json              # Bun workspace root & scripts (dev:cli, dev:local-mcp)
+├── package.json              # Bun workspace root & scripts (dev:cli, dev:local-mcp, dev:remote-mcp)
 ├── tsconfig.json             # Strict ES2022 / Bundler TypeScript config
 ├── README.md
+├── apps/
+│   └── remote-mcp/           # omnilink-remote-mcp: Hono Streamable HTTP MCP server
+│       ├── package.json
+│       └── src/
+│           └── index.ts
 └── packages/
     ├── core/                 # omnilink-core: Zod schemas & shared operations
     │   ├── package.json
