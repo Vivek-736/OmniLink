@@ -7,7 +7,7 @@ import {
 import { 
     sendTelegramMessage, 
     telegramMessageInputSchema 
-} from "omnilink-core";
+} from "@vivek-dev-7/omnilink-core";
 import { type Context, Hono } from "hono";
 
 const clerkPublishableKey = process.env.CLERK_PUBLISHABLE_KEY;

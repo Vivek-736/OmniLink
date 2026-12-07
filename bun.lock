@@ -19,19 +19,19 @@
         "@clerk/backend": "^3.36.2",
         "@clerk/mcp-tools": "^1.0.0",
         "@modelcontextprotocol/sdk": "^1.32.2",
-        "hono": "^4.13.23",
-        "omnilink-core": "workspace:*"
+        "@vivek-dev-7/omnilink-core": "workspace:*",
+        "hono": "^4.13.23"
       },
       "devDependencies": {
         "@types/node": "^26.6.11"
       }
     },
     "packages/cli": {
-      "name": "omnilink",
+      "name": "@vivek-dev-7/omnilink",
       "version": "0.0.0",
       "dependencies": {
+        "@vivek-dev-7/omnilink-core": "workspace:*",
         "commander": "^15.1.0",
-        "omnilink-core": "workspace:*",
         "zod": "^4.6.7"
       },
       "devDependencies": {
@@ -39,18 +39,18 @@
       }
     },
     "packages/core": {
-      "name": "omnilink-core",
+      "name": "@vivek-dev-7/omnilink-core",
       "version": "0.0.0",
       "dependencies": {
         "zod": "^4.4.3"
       }
     },
     "packages/local-mcp": {
-      "name": "omnilink-mcp",
+      "name": "@vivek-dev-7/omnilink-mcp",
       "version": "0.0.0",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
-        "omnilink-core": "workspace:*",
+        "@vivek-dev-7/omnilink-core": "workspace:*",
         "zod": "^4.6.7"
       },
       "devDependencies": {
@@ -227,6 +227,12 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
+    "@vivek-dev-7/omnilink": ["@vivek-dev-7/omnilink@workspace:packages/cli"],
+
+    "@vivek-dev-7/omnilink-core": ["@vivek-dev-7/omnilink-core@workspace:packages/core"],
+
+    "@vivek-dev-7/omnilink-mcp": ["@vivek-dev-7/omnilink-mcp@workspace:packages/local-mcp"],
+
     "@yuku-toolchain/darwin-arm64": ["@yuku-toolchain/darwin-arm64@0.30.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-JTS4zLO21uiVRmGIsCyZsD/w63CvCtnVTCvgdThnN/ZZzO0JjLGbpUMkx7yyJY0W2tJi9n/wl0ZPkP26qcoyZg=="],
 
     "@yuku-toolchain/darwin-x64": ["@yuku-toolchain/darwin-x64@0.30.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-0Uz0y/5mylULTp7bGUv0nerFwjcZ1vMkysxe25+CfBIjURCdApZN7Df5lZRDCu1NDVGW41eroOWBvIp0uOapdw=="],
@@ -380,12 +386,6 @@
     "object-inspect": ["object-inspect@1.14.0", "", {}, "sha512-IVgHNlp/jwQX271+Xzoq9LZNTWXxZK+cEOrGBOBxXNbn7fapnZ+Ts6TVMgNOuAezwG2wdtnMX97tTPK6VEnuOQ=="],
 
     "obug": ["obug@3.0.0", "", {}, "sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw=="],
-
-    "omnilink": ["omnilink@workspace:packages/cli"],
-
-    "omnilink-core": ["omnilink-core@workspace:packages/core"],
-
-    "omnilink-mcp": ["omnilink-mcp@workspace:packages/local-mcp"],
 
     "omnilink-remote-mcp": ["omnilink-remote-mcp@workspace:apps/remote-mcp"],
 

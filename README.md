@@ -36,11 +36,12 @@ Track the rollout of OmniLink's shared core and its multi-surface delivery targe
 | Surface / Milestone | Package | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **Monorepo Workspace** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Bun workspaces (`apps/*`, `packages/*`) & strict TypeScript config |
-| **Shared Core** | `omnilink-core` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Zod schemas, TypeScript types & `sendTelegramMessage` |
-| **CLI** | `omnilink` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Commander CLI with `telegram <chatId> <message>` |
-| **Local MCP Server** | `omnilink-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Stdio MCP server (`omnilink-local`) exposing the `telegram` tool via `omnilink-core` |
+| **Shared Core** | `@vivek-dev-7/omnilink-core` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Zod schemas, TypeScript types & `sendTelegramMessage` |
+| **CLI** | `@vivek-dev-7/omnilink` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Commander CLI with `init` & `telegram <chatId> <message>` |
+| **Local MCP Server** | `@vivek-dev-7/omnilink-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Stdio MCP server (`omnilink-local`) exposing the `telegram` tool via `@vivek-dev-7/omnilink-core` |
 | **Remote MCP Server** | `omnilink-remote-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Hono + Streamable HTTP MCP server (`omnilink-remote`) protected by Clerk OAuth & DCR |
 | **Formatting, Linting & Typecheck** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit` across the workspace |
+| **Package Bundling** | `@vivek-dev-7/*` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | `tsdown` ESM + `.d.ts` + sourcemap builds for `core`, `cli`, and `local-mcp` |
 | **AI Agent Skills** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Reusable agent skills backed by shared core operations |
 
 ---
@@ -51,9 +52,9 @@ OmniLink isolates all validation contracts and business logic inside `omnilink-c
 
 ```mermaid
 flowchart LR
-    Core["omnilink-core<br/>(Zod Schemas + Operations)"]
-    Core --> CLI["packages/cli (omnilink)<br/>Terminal CLI · Complete"]
-    Core --> LocalMCP["packages/local-mcp (omnilink-mcp)<br/>Local MCP Server · Complete"]
+    Core["@vivek-dev-7/omnilink-core<br/>(Zod Schemas + Operations)"]
+    Core --> CLI["packages/cli (@vivek-dev-7/omnilink)<br/>Terminal CLI · Complete"]
+    Core --> LocalMCP["packages/local-mcp (@vivek-dev-7/omnilink-mcp)<br/>Local MCP Server · Complete"]
     Core --> RemoteMCP["apps/remote-mcp (omnilink-remote-mcp)<br/>Remote MCP Server · Complete"]
     Core -.-> Skills["AI Agent Skills<br/>Agent Workflows · Planned"]
 
@@ -75,6 +76,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Runtime & Package Manager** | [Bun](https://bun.sh/) | Workspaces (`apps/*`, `packages/*`) | Fast TypeScript execution, `.env` loading, and workspace linking |
 | **Language** | TypeScript | `^7.0.2` (`ES2022`, `ESNext`, `Bundler`, `strict: true`) | End-to-end static type safety & `tsc --noEmit` checking |
+| **Bundler** | [tsdown](https://tsdown.dev/) | `^0.23.8` (powered by `rolldown`) | ESM bundling, `.d.ts` declaration emit, and sourcemaps (`node20`) |
 | **Formatting & Linting** | [Oxc](https://oxc.rs/) (`oxfmt`, `oxlint`) | `oxfmt` (`^0.81.0`), `oxlint` (`^1.96.0`) | Fast workspace formatting (`.oxfmtrc.json`) and strict linting (`.oxlintrc.json`) |
 | **Validation & Contracts** | Zod | `^4.4.3` (`core`), `^4.6.7` (`cli`, `local-mcp`) | Runtime input, config, request, and response validation |
 | **CLI Framework** | Commander.js | `^15.1.0` | Command parsing, arguments, and help output |
@@ -95,19 +97,20 @@ flowchart LR
   - `telegramSendMessageResponseSchema` (`ok`, `result.message_id`, `description`)
   - `telegramMessageOutputSchema` (`ok: true`, `messageId`, `chatId`)
 - **`src/operations.ts`**: `sendTelegramMessage` validates input, dispatches a `POST` request to `https://api.telegram.org/bot<token>/sendMessage`, validates the API response, and returns a typed result.
-- **`src/index.ts`**: Re-exports all schemas, types, and operations under `omnilink-core`.
+- **`src/index.ts`**: Re-exports all schemas, types, and operations under `@vivek-dev-7/omnilink-core`.
+- **`tsdown.config.ts`**: Bundles `src/index.ts` to `dist/` (`esm`, `.d.ts`, sourcemaps) with `zod` externalized.
 
 ### 2. CLI (`packages/cli`)
-- **`src/index.ts`**: Built with `commander`, `zod`, and `omnilink-core` (`workspace:*`).
+- **`src/index.ts`**: Built with `commander`, `zod`, and `@vivek-dev-7/omnilink-core` (`workspace:*`).
 - **`init` Command**: Accepts `--telegram-bot-token <botToken>` and persists it to `~/.config/omnilink/config.json` with `0o600` file permissions.
 - **`telegram` Command**: Reads and validates the stored token via `cliConfigSchema` (`getTelegramBotToken()`), executes `sendTelegramMessage`, and prints the typed JSON result (`JSON.stringify(result)`).
-- **`package.json`**: Configured as `omnilink` with `commander`, `zod`, and `omnilink-core` (`workspace:*`).
+- **`package.json` & `tsdown.config.ts`**: Scoped as `@vivek-dev-7/omnilink` and bundled to `dist/` with `@vivek-dev-7/omnilink-core`, `commander`, and `zod` externalized.
 
 ### 3. Local MCP Server (`packages/local-mcp`)
 - **`src/index.ts`**: Implements the `omnilink-local` MCP server (`@modelcontextprotocol/sdk`) over `StdioServerTransport`.
-- Registers the `telegram` tool using `telegramMessageInputSchema.shape` directly from `omnilink-core` so input validation and tool schemas stay unified.
+- Registers the `telegram` tool using `telegramMessageInputSchema.shape` directly from `@vivek-dev-7/omnilink-core` so input validation and tool schemas stay unified.
 - Reads `TELEGRAM_BOT_TOKEN` via `getTelegramBotToken()`, delegates execution to `sendTelegramMessage`, and returns both human-readable `content` and typed `structuredContent`.
-- **`package.json`**: Configured as `omnilink-mcp` with `@modelcontextprotocol/sdk`, `zod`, and `omnilink-core` (`workspace:*`).
+- **`package.json` & `tsdown.config.ts`**: Scoped as `@vivek-dev-7/omnilink-mcp` and bundled to `dist/` with `@vivek-dev-7/omnilink-core`, `@modelcontextprotocol/sdk`, and `zod` externalized.
 
 ### 4. Remote MCP Server (`apps/remote-mcp`)
 - **`src/index.ts`**: Implements the `omnilink-remote` MCP server using `Hono`, `WebStandardStreamableHTTPServerTransport` (`@modelcontextprotocol/sdk`), `@clerk/backend`, and `@clerk/mcp-tools/server`.
@@ -388,6 +391,24 @@ bun run typecheck
 
 ---
 
+## 📦 Building & Bundling
+
+Packages are scoped under the **`@vivek-dev-7`** npm organization and bundled with **`tsdown`** (powered by `rolldown`) targeting `node20` ESM output with `.d.ts` type declarations and sourcemaps in each package's `dist/` directory.
+
+| Script | Package | Output Artifacts (`dist/`) | Externalized Dependencies (`neverBundle`) |
+| :--- | :--- | :--- | :--- |
+| `bun run build:core` | `@vivek-dev-7/omnilink-core` | `index.js`, `index.js.map`, `index.d.ts` | `zod` |
+| `bun run build:cli` | `@vivek-dev-7/omnilink` | `index.js`, `index.js.map`, `index.d.ts` | `@vivek-dev-7/omnilink-core`, `commander`, `zod` |
+| `bun run build:local-mcp` | `@vivek-dev-7/omnilink-mcp` | `index.js`, `index.js.map`, `index.d.ts` | `@vivek-dev-7/omnilink-core`, `@modelcontextprotocol/sdk`, `zod` |
+
+```bash
+bun run build:core
+bun run build:cli
+bun run build:local-mcp
+```
+
+---
+
 ## 📁 Project Structure
 
 ```text
@@ -395,7 +416,7 @@ omni-link/
 ├── .oxfmtrc.json             # oxfmt formatting configuration
 ├── .oxlintrc.json            # oxlint rules & plugins (typescript, unicorn, oxc)
 ├── logo.svg                  # OmniLink brand mark (indigo-to-purple gradient)
-├── package.json              # Bun workspace root & scripts (dev:*, format, lint, typecheck)
+├── package.json              # Bun workspace root & scripts (dev:*, build:*, format, lint, typecheck)
 ├── tsconfig.json             # Strict ES2022 / Bundler TypeScript config
 ├── README.md
 ├── apps/
@@ -404,18 +425,21 @@ omni-link/
 │       └── src/
 │           └── index.ts
 └── packages/
-    ├── core/                 # omnilink-core: Zod schemas & shared operations
+    ├── core/                 # @vivek-dev-7/omnilink-core: Zod schemas & shared operations
     │   ├── package.json
+    │   ├── tsdown.config.ts
     │   └── src/
     │       ├── index.ts
     │       ├── operations.ts
     │       └── schemas.ts
-    ├── cli/                  # omnilink: Commander CLI entrypoint
+    ├── cli/                  # @vivek-dev-7/omnilink: Commander CLI entrypoint
     │   ├── package.json
+    │   ├── tsdown.config.ts
     │   └── src/
     │       └── index.ts
-    └── local-mcp/            # omnilink-mcp: Local stdio MCP server
+    └── local-mcp/            # @vivek-dev-7/omnilink-mcp: Local stdio MCP server
         ├── package.json
+        ├── tsdown.config.ts
         └── src/
             └── index.ts
 ```
@@ -475,11 +499,12 @@ Because every delivery surface imports directly from `omnilink-core`, adding a n
 ## 🗺️ Roadmap
 
 - [x] **Monorepo Foundation** — Bun workspaces (`apps/*`, `packages/*`) with strict TypeScript
-- [x] **Shared Core (`omnilink-core`)** — Zod validation contracts and `sendTelegramMessage`
-- [x] **CLI (`omnilink`)** — Commander-based terminal interface
-- [x] **Local MCP (`omnilink-mcp`)** — Stdio MCP server for local AI clients
+- [x] **Shared Core (`@vivek-dev-7/omnilink-core`)** — Zod validation contracts and `sendTelegramMessage`
+- [x] **CLI (`@vivek-dev-7/omnilink`)** — Commander-based terminal interface
+- [x] **Local MCP (`@vivek-dev-7/omnilink-mcp`)** — Stdio MCP server for local AI clients
 - [x] **Remote MCP (`omnilink-remote-mcp`)** — Hono Streamable HTTP server with Clerk OAuth & Dynamic Client Registration
 - [x] **Formatting, Linting & Typechecking** — `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit` configured across the monorepo
+- [x] **Package Bundling & npm Scoping** — `@vivek-dev-7/*` packages bundled with `tsdown` (`dist/*.js`, `.d.ts`, `.js.map`)
 - [ ] **AI Agent Skills** — Reusable agent skill definitions powered by `omnilink-core`
 - [ ] **Multi-Channel Expansion** — Additional messaging and productivity integrations in `omnilink-core`
 
