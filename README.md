@@ -416,7 +416,7 @@ omni-link/
 ├── .oxfmtrc.json             # oxfmt formatting configuration
 ├── .oxlintrc.json            # oxlint rules & plugins (typescript, unicorn, oxc)
 ├── logo.svg                  # OmniLink brand mark (indigo-to-purple gradient)
-├── package.json              # Bun workspace root & scripts (dev:*, build:*, format, lint, typecheck)
+├── package.json              # Bun root & scripts (dev:*, build:*, format, lint, typecheck)
 ├── tsconfig.json             # Strict ES2022 / Bundler TypeScript config
 ├── README.md
 ├── apps/
@@ -457,18 +457,6 @@ omni-link/
 
 ---
 
-## ⚡ Surface Comparison
-
-| Feature | CLI (`packages/cli`) | Local MCP (`packages/local-mcp`) | Remote MCP (`apps/remote-mcp`) |
-| :--- | :--- | :--- | :--- |
-| **Run Script** | `bun run dev:cli` | `bun run dev:local-mcp` | `bun run dev:remote-mcp` |
-| **Transport** | Terminal `stdio` | MCP `StdioServerTransport` | MCP `WebStandardStreamableHTTPServerTransport` |
-| **Auth Model** | Local config (`~/.config/omnilink/config.json` via `init`) | Local MCP env (`TELEGRAM_BOT_TOKEN`) | Clerk OAuth 2.0 + DCR (`Bearer` token) + URL `:botToken` |
-| **Core Dependency** | `omnilink-core` (`workspace:*`) | `omnilink-core` (`workspace:*`) | `omnilink-core` (`workspace:*`) |
-| **Best For** | Quick scripts & terminal automation | Local IDEs & desktop AI clients | Multi-tenant hosted agents & web MCP clients |
-
----
-
 ## 🛠️ Extending OmniLink
 
 Because every delivery surface imports directly from `omnilink-core`, adding a new capability follows a predictable four-step workflow:
@@ -502,9 +490,9 @@ Because every delivery surface imports directly from `omnilink-core`, adding a n
 - [x] **Shared Core (`@vivek-dev-7/omnilink-core`)** — Zod validation contracts and `sendTelegramMessage`
 - [x] **CLI (`@vivek-dev-7/omnilink`)** — Commander-based terminal interface
 - [x] **Local MCP (`@vivek-dev-7/omnilink-mcp`)** — Stdio MCP server for local AI clients
-- [x] **Remote MCP (`omnilink-remote-mcp`)** — Hono Streamable HTTP server with Clerk OAuth & Dynamic Client Registration
-- [x] **Formatting, Linting & Typechecking** — `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit` configured across the monorepo
-- [x] **Package Bundling & npm Scoping** — `@vivek-dev-7/*` packages bundled with `tsdown` (`dist/*.js`, `.d.ts`, `.js.map`)
+- [x] **Remote MCP (`omnilink-remote-mcp`)** — Hono Streamable HTTP server with Clerk OAuth
+- [x] **Formatting, Linting & Typechecking** — `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit`
+- [x] **Package Bundling & npm Scoping** — `@vivek-dev-7/*` packages bundled with `tsdown`
 - [ ] **AI Agent Skills** — Reusable agent skill definitions powered by `omnilink-core`
 - [ ] **Multi-Channel Expansion** — Additional messaging and productivity integrations in `omnilink-core`
 
