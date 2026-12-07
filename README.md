@@ -69,7 +69,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Runtime & Package Manager** | [Bun](https://bun.sh/) | Workspaces (`apps/*`, `packages/*`) | Fast TypeScript execution, `.env` loading, and workspace linking |
 | **Language** | TypeScript | `ES2022`, `ESNext`, `Bundler`, `strict: true` | End-to-end static type safety |
-| **Validation & Contracts** | Zod | `^4.4.3` (`core`), `^4.6.7` (`local-mcp`) | Runtime input, request, and response validation |
+| **Validation & Contracts** | Zod | `^4.4.3` (`core`), `^4.6.7` (`cli`, `local-mcp`) | Runtime input, config, request, and response validation |
 | **CLI Framework** | Commander.js | `^15.1.0` | Command parsing, arguments, and help output |
 | **MCP SDK** | `@modelcontextprotocol/sdk` | `^1.32.2` | Model Context Protocol server primitives (Stdio & Streamable HTTP) |
 | **HTTP Framework** | [Hono](https://hono.dev/) | `^4.13.23` | Lightweight Web Standard HTTP router for `apps/remote-mcp` |
@@ -91,8 +91,10 @@ flowchart LR
 - **`src/index.ts`**: Re-exports all schemas, types, and operations under `omnilink-core`.
 
 ### 2. CLI (`packages/cli`)
-- **`src/index.ts`**: Built with `commander` and linked to `omnilink-core` via `workspace:*`.
-- Reads `TELEGRAM_BOT_TOKEN` from the environment, validates `<chatId>` and `<message>`, executes `sendTelegramMessage`, and prints the delivery confirmation and message ID.
+- **`src/index.ts`**: Built with `commander`, `zod`, and `omnilink-core` (`workspace:*`).
+- **`init` Command**: Accepts `--telegram-bot-token <botToken>` and persists it to `~/.config/omnilink/config.json` with `0o600` file permissions.
+- **`telegram` Command**: Reads and validates the stored token via `cliConfigSchema` (`getTelegramBotToken()`), executes `sendTelegramMessage`, and prints the typed JSON result (`JSON.stringify(result)`).
+- **`package.json`**: Configured as `omnilink` with `commander`, `zod`, and `omnilink-core` (`workspace:*`).
 
 ### 3. Local MCP Server (`packages/local-mcp`)
 - **`src/index.ts`**: Implements the `omnilink-local` MCP server (`@modelcontextprotocol/sdk`) over `StdioServerTransport`.
@@ -119,10 +121,10 @@ flowchart LR
    bun install
    ```
 
-2. **Configure environment variables** in `.env` at the project root:
+2. **Configure environment variables** in `.env` at the project root (for Local MCP and Remote MCP):
 
    ```env
-   # Required for CLI & Local MCP
+   # Required for Local MCP
    TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
 
    # Required for Remote MCP (Clerk OAuth)
@@ -130,14 +132,34 @@ flowchart LR
    CLERK_SECRET_KEY=sk_test_...
    ```
 
+3. **Initialize the CLI config** (stores your Telegram bot token locally in `~/.config/omnilink/config.json`):
+
+   ```bash
+   bun run dev:cli init --telegram-bot-token "<botToken>"
+   ```
+
 > [!IMPORTANT]
-> Keep `.env` out of version control (already listed in `.gitignore`). Bun loads `.env` automatically when running workspace scripts.
+> Keep `.env` out of version control (already listed in `.gitignore`). Bun loads `.env` automatically when running workspace scripts, while the CLI reads its token from `~/.config/omnilink/config.json`.
 
 ---
 
 ## 💻 CLI Usage
 
-Run the CLI from the repository root using the `dev:cli` script:
+### 1. Initialize CLI Configuration
+
+Before sending messages, save your Telegram bot token to the local OmniLink config file (`~/.config/omnilink/config.json` with `0o600` permissions):
+
+```bash
+bun run dev:cli init --telegram-bot-token "<botToken>"
+```
+
+Expected output:
+
+```text
+Saved OmniLink CLI config to ~/.config/omnilink/config.json
+```
+
+### 2. Send a Telegram Message
 
 ```bash
 bun run dev:cli telegram "<chatId>" "<message>"
@@ -151,15 +173,14 @@ bun run dev:cli telegram "5907735177" "This is another CLI message"
 
 Expected output:
 
-```text
-Sent Telegram message to chat 5907735177.
-Telegram message ID: 6
+```json
+{"ok":true,"chatId":"5907735177","messageId":6}
 ```
 
-### Arguments
+### Arguments & Options
 
-- `<chatId>` — Target Telegram chat ID
-- `<message>` — Message text to send
+- `init --telegram-bot-token <botToken>` — Required option to store your Telegram bot token in `~/.config/omnilink/config.json`
+- `telegram <chatId> <message>` — Target Telegram chat ID and message text to send
 
 ### 🔍 What Happens Under the Hood
 
@@ -167,27 +188,34 @@ Telegram message ID: 6
 sequenceDiagram
     actor User
     participant Bun as Bun Workspace (dev:cli)
-    participant CLI as packages/cli (Commander)
+    participant CLI as packages/cli (Commander + Zod)
+    participant Config as ~/.config/omnilink/config.json
     participant Core as packages/core (omnilink-core)
     participant TG as Telegram Bot API
 
+    User->>Bun: bun run dev:cli init --telegram-bot-token "<botToken>"
+    Bun->>CLI: Executes packages/cli/src/index.ts
+    CLI->>Config: Writes { telegramBotToken } (mode 0o600)
+    CLI-->>User: Saved OmniLink CLI config to <configPath>
+
     User->>Bun: bun run dev:cli telegram "<chatId>" "<message>"
-    Bun->>CLI: Executes packages/cli/src/index.ts + loads .env
-    CLI->>CLI: Parses args & reads TELEGRAM_BOT_TOKEN
+    Bun->>CLI: Executes packages/cli/src/index.ts
+    CLI->>Config: getTelegramBotToken() reads & validates via cliConfigSchema
+    Config-->>CLI: Returns telegramBotToken
     CLI->>Core: sendTelegramMessage({ botToken, chatId, message })
     Core->>Core: Validates input & payload with Zod schemas
     Core->>TG: POST /bot<token>/sendMessage
     TG-->>Core: JSON response { ok, result: { message_id } }
     Core->>Core: Validates response & builds TelegramMessageOutput
     Core-->>CLI: Returns { ok: true, chatId, messageId }
-    CLI-->>User: Prints chat confirmation & message ID
+    CLI-->>User: Prints JSON.stringify(result)
 ```
 
 1. **Workspace Script Dispatch**: `bun run dev:cli` resolves to `bun run packages/cli/src/index.ts` in the root `package.json`.
-2. **Argument & Environment Parsing**: `commander` in `packages/cli/src/index.ts` parses the `telegram` subcommand, `<chatId>`, and `<message>`, and reads `TELEGRAM_BOT_TOKEN` from `process.env`.
-3. **Core Delegation**: The CLI calls `sendTelegramMessage({ botToken, chatId, message })` imported from `omnilink-core` (`workspace:*`).
-4. **Schema Validation**: `packages/core/src/operations.ts` validates the options with `telegramMessageOptionsSchema` and constructs a validated API payload using `telegramSendMessageRequestSchema` (Zod).
-5. **API Request & Typed Output**: `omnilink-core` sends a `POST` request to `https://api.telegram.org/bot<token>/sendMessage` via `fetch`, validates the response with `telegramSendMessageResponseSchema`, and returns a typed `TelegramMessageOutput` (`ok`, `chatId`, `messageId`) for the CLI to print.
+2. **Local Config Initialization (`init`)**: `writeTelegramBotToken()` creates `~/.config/omnilink` recursively if needed and writes `{ "telegramBotToken": "<botToken>" }` to `config.json` with `0o600` (owner-only) permissions.
+3. **Token Loading & Schema Validation (`telegram`)**: `getTelegramBotToken()` checks that `~/.config/omnilink/config.json` exists, parses it with `cliConfigSchema` (Zod), and throws a clear error prompting `omnilink init` if missing.
+4. **Core Delegation**: The CLI calls `sendTelegramMessage({ botToken, chatId, message })` imported from `omnilink-core` (`workspace:*`), which validates the payload with `telegramMessageOptionsSchema` and `telegramSendMessageRequestSchema`.
+5. **API Request & JSON Output**: `omnilink-core` sends a `POST` request to `https://api.telegram.org/bot<token>/sendMessage` via `fetch`, validates the response with `telegramSendMessageResponseSchema`, and returns `TelegramMessageOutput` for the CLI to print as JSON.
 
 ---
 
@@ -369,7 +397,7 @@ omni-link/
 
 | Variable | Used By | Required | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `TELEGRAM_BOT_TOKEN` | CLI, Local MCP | Yes (for CLI & Local MCP) | — | Bot token issued by Telegram BotFather; Remote MCP receives this per request via `/:botToken/mcp` |
+| `TELEGRAM_BOT_TOKEN` | Local MCP | Yes (for Local MCP) | — | Bot token issued by Telegram BotFather; CLI stores this via `init` in `~/.config/omnilink/config.json`, and Remote MCP receives it per request via `/:botToken/mcp` |
 | `CLERK_PUBLISHABLE_KEY` | Remote MCP | Yes (for Remote MCP) | — | Clerk publishable key used to generate OAuth Protected Resource Metadata |
 | `CLERK_SECRET_KEY` | Remote MCP | Yes (for Remote MCP) | — | Clerk secret key used to verify incoming OAuth Bearer tokens |
 | `PORT` | Remote MCP | No | `3000` | HTTP port bound by the Hono server in `apps/remote-mcp` |
@@ -382,7 +410,7 @@ omni-link/
 | :--- | :--- | :--- | :--- |
 | **Run Script** | `bun run dev:cli` | `bun run dev:local-mcp` | `bun run dev:remote-mcp` |
 | **Transport** | Terminal `stdio` | MCP `StdioServerTransport` | MCP `WebStandardStreamableHTTPServerTransport` |
-| **Auth Model** | Local `.env` (`TELEGRAM_BOT_TOKEN`) | Local MCP env (`TELEGRAM_BOT_TOKEN`) | Clerk OAuth 2.0 + DCR (`Bearer` token) + URL `:botToken` |
+| **Auth Model** | Local config (`~/.config/omnilink/config.json` via `init`) | Local MCP env (`TELEGRAM_BOT_TOKEN`) | Clerk OAuth 2.0 + DCR (`Bearer` token) + URL `:botToken` |
 | **Core Dependency** | `omnilink-core` (`workspace:*`) | `omnilink-core` (`workspace:*`) | `omnilink-core` (`workspace:*`) |
 | **Best For** | Quick scripts & terminal automation | Local IDEs & desktop AI clients | Multi-tenant hosted agents & web MCP clients |
 
