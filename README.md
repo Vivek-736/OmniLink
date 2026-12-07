@@ -1,6 +1,11 @@
 <div align="center">
 
-<img src="./logo.svg" alt="OmniLink Logo" width="116" height="116" />
+<img 
+  src="./logo.svg" 
+  alt="OmniLink Logo" 
+  width="116" 
+  height="116" 
+/>
 
 # OmniLink
 
@@ -35,6 +40,7 @@ Track the rollout of OmniLink's shared core and its multi-surface delivery targe
 | **CLI** | `omnilink` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Commander CLI with `telegram <chatId> <message>` |
 | **Local MCP Server** | `omnilink-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Stdio MCP server (`omnilink-local`) exposing the `telegram` tool via `omnilink-core` |
 | **Remote MCP Server** | `omnilink-remote-mcp` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Hono + Streamable HTTP MCP server (`omnilink-remote`) protected by Clerk OAuth & DCR |
+| **Formatting, Linting & Typecheck** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit` across the workspace |
 | **AI Agent Skills** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Reusable agent skills backed by shared core operations |
 
 ---
@@ -68,7 +74,8 @@ flowchart LR
 | Layer | Technology | Version / Config | Role |
 | :--- | :--- | :--- | :--- |
 | **Runtime & Package Manager** | [Bun](https://bun.sh/) | Workspaces (`apps/*`, `packages/*`) | Fast TypeScript execution, `.env` loading, and workspace linking |
-| **Language** | TypeScript | `ES2022`, `ESNext`, `Bundler`, `strict: true` | End-to-end static type safety |
+| **Language** | TypeScript | `^7.0.2` (`ES2022`, `ESNext`, `Bundler`, `strict: true`) | End-to-end static type safety & `tsc --noEmit` checking |
+| **Formatting & Linting** | [Oxc](https://oxc.rs/) (`oxfmt`, `oxlint`) | `oxfmt` (`^0.81.0`), `oxlint` (`^1.96.0`) | Fast workspace formatting (`.oxfmtrc.json`) and strict linting (`.oxlintrc.json`) |
 | **Validation & Contracts** | Zod | `^4.4.3` (`core`), `^4.6.7` (`cli`, `local-mcp`) | Runtime input, config, request, and response validation |
 | **CLI Framework** | Commander.js | `^15.1.0` | Command parsing, arguments, and help output |
 | **MCP SDK** | `@modelcontextprotocol/sdk` | `^1.32.2` | Model Context Protocol server primitives (Stdio & Streamable HTTP) |
@@ -361,12 +368,34 @@ sequenceDiagram
 
 ---
 
+## 🧹 Formatting, Linting & Typechecking
+
+OmniLink enforces consistent code style, static analysis, and strict TypeScript typechecking across the entire monorepo using **Oxc** (`oxfmt` + `oxlint`) and `tsc`:
+
+| Check | Command | Underlying Tool | Configuration |
+| :--- | :--- | :--- | :--- |
+| **Format Write** | `bun run format` | `oxfmt . --write` | `.oxfmtrc.json` (`ignorePatterns: ["bun.lock"]`) |
+| **Format Check** | `bun run format:check` | `oxfmt . --check` | `.oxfmtrc.json` |
+| **Lint** | `bun run lint` | `oxlint . --deny-warnings` | `.oxlintrc.json` (`typescript`, `unicorn`, `oxc`; `correctness: error`, `suspicious: warn`) |
+| **Lint Fix** | `bun run lint:fix` | `oxlint . --fix` | `.oxlintrc.json` |
+| **Typecheck** | `bun run typecheck` | `tsc --noEmit` | `tsconfig.json` (`strict: true`) |
+
+```bash
+bun run format:check
+bun run lint
+bun run typecheck
+```
+
+---
+
 ## 📁 Project Structure
 
 ```text
 omni-link/
+├── .oxfmtrc.json             # oxfmt formatting configuration
+├── .oxlintrc.json            # oxlint rules & plugins (typescript, unicorn, oxc)
 ├── logo.svg                  # OmniLink brand mark (indigo-to-purple gradient)
-├── package.json              # Bun workspace root & scripts (dev:cli, dev:local-mcp, dev:remote-mcp)
+├── package.json              # Bun workspace root & scripts (dev:*, format, lint, typecheck)
 ├── tsconfig.json             # Strict ES2022 / Bundler TypeScript config
 ├── README.md
 ├── apps/
@@ -450,11 +479,12 @@ Because every delivery surface imports directly from `omnilink-core`, adding a n
 - [x] **CLI (`omnilink`)** — Commander-based terminal interface
 - [x] **Local MCP (`omnilink-mcp`)** — Stdio MCP server for local AI clients
 - [x] **Remote MCP (`omnilink-remote-mcp`)** — Hono Streamable HTTP server with Clerk OAuth & Dynamic Client Registration
+- [x] **Formatting, Linting & Typechecking** — `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit` configured across the monorepo
 - [ ] **AI Agent Skills** — Reusable agent skill definitions powered by `omnilink-core`
 - [ ] **Multi-Channel Expansion** — Additional messaging and productivity integrations in `omnilink-core`
 
 > [!NOTE]
-> Contributions and new integrations are welcome — start in `packages/core` so every CLI and MCP surface stays in sync.
+> Contributions and new integrations are welcome - start in `packages/core` so CLI and MCP surface stays in sync.
 
 ---
 
