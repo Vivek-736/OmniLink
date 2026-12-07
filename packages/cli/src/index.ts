@@ -1,4 +1,4 @@
-import { sendTelegramMessage } from "omnilink-core";
+import { sendTelegramMessage } from "@vivek-dev-7/omnilink-core";
 import { z } from "zod";
 import { 
   existsSync,

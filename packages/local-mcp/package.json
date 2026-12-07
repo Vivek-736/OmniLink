@@ -1,15 +1,18 @@
 {
-    "name": "omnilink-mcp",
+    "name": "@vivek-dev-7/omnilink-mcp",
     "version": "0.0.0",
     "private": true,
     "type": "module",
     "exports": {
         ".": "./src/index.ts"
     },
+    "scripts": {
+        "build": "tsdown"
+    },
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
         "zod": "^4.6.7",
-        "omnilink-core": "workspace:*"
+        "@vivek-dev-7/omnilink-core": "workspace:*"
     },
     "devDependencies": {
         "@types/node": "^26.6.11"

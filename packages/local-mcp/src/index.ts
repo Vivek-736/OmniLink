@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { 
     telegramMessageInputSchema, 
     sendTelegramMessage 
-} from "omnilink-core";
+} from "@vivek-dev-7/omnilink-core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
 const server = new McpServer({
