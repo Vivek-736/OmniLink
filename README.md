@@ -44,7 +44,7 @@ Track the rollout of OmniLink's shared core and its multi-surface delivery targe
 | **Formatting, Linting & Typecheck** | `omnilink-workspace` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit` across the workspace |
 | **Package Bundling** | `@vivek-dev-7/*` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | `tsdown` ESM + `.d.ts` + sourcemap builds for `core`, `cli`, and `local-mcp` |
 | **npm Publishing** | `@vivek-dev-7/*` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Public npm packages with `dist/` exports, `bin` entrypoints, `pack:dry`, and `prepublishOnly` |
-| **AI Agent Skills** | — | ![Planned](https://img.shields.io/badge/Status-Planned-9333EA?style=flat-square) | Reusable agent skills backed by shared core operations |
+| **AI Agent Skills** | `skills/*` | ![Complete](https://img.shields.io/badge/Status-Complete-10B981?style=flat-square) | Reusable agent skills (`omnilink-telegram`, `omnilink-setup`) |
 
 ---
 
@@ -58,13 +58,13 @@ flowchart LR
     Core --> CLI["packages/cli (@vivek-dev-7/omnilink)<br/>Terminal CLI · Complete"]
     Core --> LocalMCP["packages/local-mcp (@vivek-dev-7/omnilink-mcp)<br/>Local MCP Server · Complete"]
     Core --> RemoteMCP["apps/remote-mcp (omnilink-remote-mcp)<br/>Remote MCP Server · Complete"]
-    Core -.-> Skills["AI Agent Skills<br/>Agent Workflows · Planned"]
+    Core --> Skills["skills/*<br/>AI Agent Skills · Complete"]
 
     style Core fill:#4F46E5,stroke:#312E81,color:#FFFFFF
     style CLI fill:#10B981,stroke:#047857,color:#FFFFFF
     style LocalMCP fill:#10B981,stroke:#047857,color:#FFFFFF
     style RemoteMCP fill:#10B981,stroke:#047857,color:#FFFFFF
-    style Skills fill:#9333EA,stroke:#6B21A8,color:#FFFFFF,stroke-dasharray: 5 5
+    style Skills fill:#10B981,stroke:#047857,color:#FFFFFF
 ```
 
 > [!TIP]
@@ -457,6 +457,27 @@ npm publish --access public
 
 ---
 
+## 🤖 AI Agent Skills
+
+OmniLink provides open-standard agent skills under `skills/` compatible with the **Skills CLI** (`npx skills`) and AI coding agents:
+
+| Skill | Path | Purpose |
+| :--- | :--- | :--- |
+| `omnilink-telegram` | `skills/omnilink-telegram/SKILL.md` | Send Telegram messages via OmniLink MCP (`telegram` tool) or `@vivek-dev-7/omnilink` CLI |
+| `omnilink-setup` | `skills/omnilink-setup/SKILL.md` | Configure OmniLink CLI, Local MCP, and Remote MCP (Clerk OAuth + DCR) |
+
+### Install Skills
+
+```bash
+# Install all OmniLink skills from GitHub
+npx skills add Vivek-736/OmniLink
+
+# Or install globally for all agents without prompts
+npx skills add Vivek-736/OmniLink -g -y
+```
+
+---
+
 ## 📁 Project Structure
 
 ```text
@@ -490,6 +511,11 @@ omni-link/
         ├── tsdown.config.ts
         └── src/
             └── index.ts
+└── skills/                   # Open agent skills (npx skills add Vivek-736/OmniLink)
+    ├── omnilink-setup/
+    │   └── SKILL.md
+    └── omnilink-telegram/
+        └── SKILL.md
 ```
 
 ---
@@ -542,6 +568,7 @@ Because every delivery surface imports directly from `omnilink-core`, adding a n
 - [x] **Formatting, Linting & Typechecking** — `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit`
 - [x] **Package Bundling & npm Scoping** — `@vivek-dev-7/*` packages bundled with `tsdown`
 - [x] **npm Publishing** — Public `@vivek-dev-7/*` packages with `dist/` exports.`
+- [x] **AI Agent Skills** — `omnilink-telegram` and `omnilink-setup` skills under `skills/`
 
 > [!NOTE]
 > Contributions and new integrations are welcome - start in `packages/core` so CLI and MCP surface stays in sync.
