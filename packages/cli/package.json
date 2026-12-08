@@ -1,17 +1,36 @@
 {
     "name": "@vivek-dev-7/omnilink",
-    "version": "0.0.0",
-    "private": true,
+    "version": "0.0.1",
+    "bin": {
+        "omnilink": "./dist/index.js"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "module": "./dist/index.js",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    },
     "dependencies": {
         "commander": "^15.1.0",
-        "@vivek-dev-7/omnilink-core": "workspace:*",
+        "@vivek-dev-7/omnilink-core": "^0.0.0",
         "zod": "^4.6.7"
     },
     "devDependencies": {
         "@types/node": "^26.6.11"
     },
     "scripts": {
-        "build": "tsdown"
+        "build": "tsdown",
+        "pack:dry": "bun run build && bun pm pack --dry-run",
+        "prepublishOnly": "bun run build"
     }
 }
