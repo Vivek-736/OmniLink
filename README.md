@@ -542,8 +542,6 @@ Because every delivery surface imports directly from `omnilink-core`, adding a n
 - [x] **Formatting, Linting & Typechecking** — `oxfmt`, `oxlint --deny-warnings`, and `tsc --noEmit`
 - [x] **Package Bundling & npm Scoping** — `@vivek-dev-7/*` packages bundled with `tsdown`
 - [x] **npm Publishing** — Public `@vivek-dev-7/*` packages with `dist/` exports.`
-- [ ] **AI Agent Skills** — Reusable agent skill definitions powered by `omnilink-core`
-- [ ] **Multi-Channel Expansion** — Additional messaging and productivity integrations in `omnilink-core`
 
 > [!NOTE]
 > Contributions and new integrations are welcome - start in `packages/core` so CLI and MCP surface stays in sync.
